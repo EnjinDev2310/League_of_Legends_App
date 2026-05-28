@@ -1,6 +1,8 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { DataDragonService } from '../services/data-dragon-service';
+import { LocaleService } from '../services/locale-service';
+import { TranslationService } from '../services/translation-service';
 import { IChampionCard } from '../models/ichampion-card';
 import { IChampionDetailView } from '../models/ichampion-detail-view';
 
@@ -8,7 +10,9 @@ import { IChampionDetailView } from '../models/ichampion-detail-view';
   providedIn: 'root',
 })
 export class ChampionStore {
-  private dd = inject(DataDragonService)
+  private dd = inject(DataDragonService);
+  private readonly localeService = inject(LocaleService);
+  private readonly ts = inject(TranslationService);
 
   readonly champions = signal<IChampionCard[]>([]);
   readonly selectedChampion = signal<IChampionDetailView | null>(null);
@@ -17,6 +21,16 @@ export class ChampionStore {
   readonly error = signal<string | null>(null)
 
   private detailSubscription: Subscription | null = null;
+
+  constructor() {
+    effect(() => {
+      this.localeService.locale(); // track locale changes
+      this.clearSelection();
+      if (untracked(() => this.champions().length > 0)) {
+        this.loadChampions();
+      }
+    });
+  }
 
   loadChampions(): void {
     this.loadingList.set(true);
@@ -28,7 +42,7 @@ export class ChampionStore {
         this.loadingList.set(false)
       },
       error: (err) => {
-        this.error.set(`Error al cargar Campeones: ${err.message}`);
+        this.error.set(this.ts.translate('CHAMPIONS_ERROR', this.localeService.locale(), { message: err.message }));
         this.loadingList.set(false);
       },
     });
@@ -44,13 +58,13 @@ export class ChampionStore {
           const view = await this.dd.toChampionDetailView(detail);
           this.selectedChampion.set(view);
         } catch (err: any) {
-          this.error.set(`Error al cargar ${id}: ${err.message ?? err}`);
+          this.error.set(this.ts.translate('DETAIL_ERROR', this.localeService.locale(), { id, message: err.message ?? err }));
         } finally {
           this.loadingDetail.set(false);
         }
       },
       error: (err) => {
-        this.error.set(`Error al cargar ${id}: ${err.message}`);
+        this.error.set(this.ts.translate('DETAIL_ERROR', this.localeService.locale(), { id, message: err.message }));
         this.loadingDetail.set(false);
       },
     });

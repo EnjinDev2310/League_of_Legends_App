@@ -2,10 +2,11 @@ import { Component, effect, inject, OnDestroy, OnInit, signal } from '@angular/c
 import { ActivatedRoute } from '@angular/router';
 import { ChampionStore } from '../../store/champion-store';
 import { ChampionImagePipe } from '../../pipes/champion-image-pipe';
+import { TranslatePipe } from '../../pipes/translate-pipe';
 
 @Component({
   selector: 'app-champion-detail',
-  imports: [ChampionImagePipe],
+  imports: [ChampionImagePipe, TranslatePipe],
   templateUrl: './champion-detail.html',
   styleUrl: './champion-detail.css',
 })

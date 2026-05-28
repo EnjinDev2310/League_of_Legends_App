@@ -10,17 +10,20 @@ import { IChampionDetailView } from '../models/ichampion-detail-view';
 import { IChampionSkin } from '../models/ichampion-skin';
 import { ISkinView } from '../models/iskin-view';
 import { CacheService } from './cache-service';
+import { LocaleService } from './locale-service';
+import { TranslationService } from './translation-service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class DataDragonService {
   private readonly http = inject(HttpClient);
-  private readonly cache = inject(CacheService)
+  private readonly cache = inject(CacheService);
+  private readonly localeService = inject(LocaleService);
+  private readonly ts = inject(TranslationService);
 
   private readonly BASE_URL = 'https://ddragon.leagueoflegends.com';
   private readonly CDN_URL = 'https://ddragon.leagueoflegends.com/cdn';
-  private readonly LOCALE = 'en_US';
   private readonly VERSION_KEY = 'lol-version';
   private readonly CHAMPIONS_KEY_PREFIX = 'lol-champions';
   private readonly DETAIL_KEY_PREFIX = 'champion-detail';
@@ -72,7 +75,7 @@ export class DataDragonService {
     if (cached) return of(cached);
 
     return this.http.get<IChampionListResponse>(
-      `${this.CDN_URL}/${version}/data/${this.LOCALE}/champion.json`
+      `${this.CDN_URL}/${version}/data/${this.localeService.locale()}/champion.json`
     ).pipe(
       map(res => Object.values(res.data)),
       tap(list => this.cacheChampionList(version, list)),
@@ -85,11 +88,11 @@ export class DataDragonService {
   }
 
   private cacheChampionList(version: string, list: IChampionSummary[]): void {
-    this.cache.set(`${this.CHAMPIONS_KEY_PREFIX}-${version}`, list, version);
+    this.cache.set(`${this.CHAMPIONS_KEY_PREFIX}-${version}-${this.localeService.locale()}`, list, version);
   }
 
   private getCachedChampionList(version: string): IChampionSummary[] | null {
-    return this.cache.get<IChampionSummary[]>(`${this.CHAMPIONS_KEY_PREFIX}-${version}`);
+    return this.cache.get<IChampionSummary[]>(`${this.CHAMPIONS_KEY_PREFIX}-${version}-${this.localeService.locale()}`);
   }
 
   getChampionDetail(championId: string) {
@@ -101,7 +104,7 @@ export class DataDragonService {
     const cached = this.getCachedChampionDetail(championId)
     if (cached) return of(cached);
 
-    const url = `${this.CDN_URL}/${version}/data/${this.LOCALE}/champion/${championId}.json`
+    const url = `${this.CDN_URL}/${version}/data/${this.localeService.locale()}/champion/${championId}.json`
 
     return this.http.get<IChampionDetailResponse>(url).pipe(
       map(res => res.data[championId]),
@@ -113,11 +116,11 @@ export class DataDragonService {
   }
 
   private cacheChampionDetail(championId: string, detail: IChampionDetail, version: string): void {
-    this.cache.set(`${this.DETAIL_KEY_PREFIX}-${championId}`, detail, version);
+    this.cache.set(`${this.DETAIL_KEY_PREFIX}-${championId}-${this.localeService.locale()}`, detail, version);
   }
 
   private getCachedChampionDetail(championId: string): IChampionDetail | null {
-    return this.cache.get<IChampionDetail>(`${this.DETAIL_KEY_PREFIX}-${championId}`);
+    return this.cache.get<IChampionDetail>(`${this.DETAIL_KEY_PREFIX}-${championId}-${this.localeService.locale()}`);
   }
 
   toChampionCard(summary: IChampionSummary): IChampionCard {
@@ -166,7 +169,7 @@ export class DataDragonService {
   private toSkinView(championId: string, skin: IChampionSkin): ISkinView {
     return {
       num: skin.num,
-      name: skin.name === 'default' ? 'Clásica' : skin.name,
+      name: skin.name === 'default' ? this.ts.translate('SKIN_CLASSIC', this.localeService.locale()) : skin.name,
       splashUrl: this.getChampionSplashUrl(championId, skin.num),
       loadingUrl: this.getChampionLoadingUrl(championId, skin.num),
       isDefault: skin.num === 0,
